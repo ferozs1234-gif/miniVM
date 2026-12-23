@@ -1,3 +1,5 @@
 #!/bin/sh
 # ./evaluate OPTIMIZER  ->  exit 0 if no defects found, non-zero otherwise
-exit 0
+# EVAL_BUDGET (seconds, default 105) and EVAL_SEED override the defaults.
+d="$(cd "$(dirname "$0")" && pwd)"
+exec python3 "$d/ev/main.py" "$@"
