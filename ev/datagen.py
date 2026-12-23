@@ -2,13 +2,13 @@
 """Random table sets that satisfy a schema's constraints, biased to edge cases:
 NULLs, empty strings, trailing blanks, case variants, ties, 1.0 vs 1.00.
 
-    gen_data.py schema.json seed [max_rows] > data.json
+    datagen.py schema.json seed [max_rows] > data.json
 """
 import json
 import random
 import sys
 
-WORDS = ["open", "Open ", "OPEN", "closed", "closed  ", "shipped", "", "a", "b"]
+WORDS = ["open", "Open ", "OPEN", " open", "closed", "closed  ", "shipped", "", "a", "b", "ab"]
 
 
 def num(r):

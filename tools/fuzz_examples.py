@@ -13,8 +13,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
-from gen_data import gen  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "ev"))
+from datagen import gen  # noqa: E402
 
 VM = os.path.join(ROOT, "bin", "minivm")
 SCHEMA = os.path.join(ROOT, "examples", "schema.json")
