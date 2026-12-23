@@ -27,6 +27,7 @@ class Schema:
             rows = st.get("rows", 1000)
             sc = st.get("columns") or {}
             keys = [k.lower() for k in t.get("key", [])]
+            nn = set(keys) | {k.lower() for k in t.get("not_null", [])}
             for c in t.get("columns", []):
                 n = c["name"].lower()
                 s = None
@@ -37,7 +38,7 @@ class Schema:
                 uniq = (len(keys) == 1 and keys[0] == n) or (
                     s.get("distinct") == rows and s.get("nulls", 1) == 0 and rows > 0 and (len(keys) == 1 and keys[0] == n))
                 cols[n] = dict(ty=c["type"], ndv=s.get("distinct"), avgb=s.get("avg_bytes", 8.0),
-                               uniq=uniq, nulls=s.get("nulls", 0))
+                               uniq=uniq, nulls=s.get("nulls", 0), notnull=n in nn)
             self.t[tn.lower()] = dict(rows=rows, cols=cols)
 
 
@@ -96,7 +97,8 @@ class Analyzer:
                 ci = T["cols"][c.lower()]
                 n = float(T["rows"])
                 self._set(D[0], len=n, ty=ci["ty"], avgb=float(ci["avgb"] or 0) if ci["ty"] == "STR" else 0.0,
-                          cls=("T", t.lower()), ndv=ci["ndv"], uniq=bool(ci["uniq"]), base=(t.lower(), c.lower()))
+                          cls=("T", t.lower()), ndv=ci["ndv"], uniq=bool(ci["uniq"]), base=(t.lower(), c.lower()),
+                          notnull=ci["notnull"])
             else:
                 n = 1000.0
                 self._set(D[0], len=n, cls=("T", t.lower()))
@@ -123,7 +125,7 @@ class Analyzer:
             s, i = g(A[0]), g(A[1])
             n = i["len"]
             self._set(D[0], len=n, cls=("I", i["cls"]), ty=s["ty"], avgb=s["avgb"],
-                      ndv=None if s["ndv"] is None else min(s["ndv"], n))
+                      ndv=None if s["ndv"] is None else min(s["ndv"], n), notnull=bool(s.get("notnull")))
             return 4 + n
         if op == "SLICE":
             s = g(A[0])
@@ -151,6 +153,8 @@ class Analyzer:
                 out = lr
             else:
                 nd = max(lk["ndv"] or 0, rk["ndv"] or 0)
+                if not nd and A[0] == A[1]:
+                    nd = max(1.0, ll ** 0.5)  # self-join on an unknown key
                 out = ll * lr / nd if nd else max(ll, lr)
             out = max(1.0, out)
             cls = ("J", D[0])
@@ -250,7 +254,9 @@ class Analyzer:
                 sel = 1 - vals[0].get("sel", 0.5)
             else:
                 sel = 0.5
-        self._set(D[0], len=n, cls=rv["cls"], ty=ty, avgb=rb, **({"sel": sel} if sel is not None else {}))
+        # a function of one column has at most that column's distinct values
+        ndv = rv.get("ndv") if len(regs) == 1 and op not in BOOL_RES else None
+        self._set(D[0], len=n, cls=rv["cls"], ty=ty, avgb=rb, ndv=ndv, **({"sel": sel} if sel is not None else {}))
         base = COST_BASE.get(op, 1)
         if op in CMP:
             by = min(vals[0]["avgb"], vals[1]["avgb"])
