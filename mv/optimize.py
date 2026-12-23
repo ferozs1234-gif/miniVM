@@ -7,11 +7,19 @@ import prog as P  # noqa: E402
 
 
 def optimize(text, schema):
-    p = P.parse(text)
-    p = P.ssa(p)
-    p = P.cse(p)
-    p = P.dce(p)
-    return P.fmt(p)
+    from cost import Schema, total_cost
+    from rewrite import rewrite
+    S = Schema(schema)
+    p = P.dce(P.cse(P.ssa(P.parse(text))))
+    best, best_c = p, total_cost(p, S)
+    for mode in ("always", "short"):
+        cur = p
+        for _ in range(3):
+            cur = P.dce(P.cse(P.ssa(rewrite(cur, S, mode))))
+            c = total_cost(cur, S)
+            if c <= best_c:
+                best, best_c = cur, c
+    return P.fmt(P.ssa(best))
 
 
 def main():
