@@ -1,3 +1,5 @@
 #!/bin/sh
 # ./optimize program.mini schema.json  ->  an equivalent MiniVM program
-cat "$1"
+# Falls back to printing the input unchanged if the optimizer itself fails.
+d="$(cd "$(dirname "$0")" && pwd)"
+out="$(python3 "$d/mv/optimize.py" "$1" "$2" 2>/dev/null)" && printf '%s\n' "$out" || cat "$1"
